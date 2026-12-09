@@ -1,0 +1,6 @@
+{
+  "name": "agy-auto-approval",
+  "displayName": "Agy-Auto-Approval 智能审批门控",
+  "version": "1.0.0",
+  "description": "Windows 原生 Antigravity 智能审批门控：同对话模型交叉审查、剪切/覆盖/源文件修改保护、改动前自动快照对比与一键恢复。"
+}

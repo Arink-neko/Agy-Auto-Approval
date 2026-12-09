@@ -1,0 +1,6 @@
+{
+  "name": "agy-auto-approval-approver",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Agy-Auto-Approval Windows intelligent approval gate sidecar"
+}

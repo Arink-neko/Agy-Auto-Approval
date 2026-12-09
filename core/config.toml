@@ -1,0 +1,9 @@
+# Agy-Auto-Approval configuration
+# By default, modelMode = "same_as_conversation" dynamically mirrors the active conversation model.
+
+[approver]
+provider = "agentapi"
+# Leave model unset or "same_as_conversation" to mirror the active conversation model.
+# You can pin "pro", "flash", "flash_lite", or switch provider = "openai" with [approver.openai].
+request_timeout = 22
+context_budget_bytes = 24576

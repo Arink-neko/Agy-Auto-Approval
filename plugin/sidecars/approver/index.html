@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agy-Auto-Approval 智能审批门控</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      --aa-bg: var(--background, #14161a);
+      --aa-fg: var(--foreground, #eef0f4);
+      --aa-muted: color-mix(in srgb, var(--foreground, #eef0f4) 76%, transparent);
+      --aa-card: rgba(255, 255, 255, 0.05);
+      --aa-card-2: rgba(255, 255, 255, 0.09);
+      --aa-border: rgba(255, 255, 255, 0.14);
+      --aa-accent: #5b8cff;
+      --aa-ok: #34d399;
+      --aa-ok-bg: rgba(52, 211, 153, 0.14);
+      --aa-warn: #fbbf24;
+      --aa-warn-bg: rgba(251, 191, 36, 0.15);
+      --aa-err: #f87171;
+      --aa-err-bg: rgba(248, 113, 113, 0.16);
+      --aa-mono: ui-monospace, Consolas, "Cascadia Code", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      background: var(--aa-bg); color: var(--aa-fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 13px; line-height: 1.5;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 14px 16px 36px; display: flex; flex-direction: column; gap: 12px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border: 1px solid var(--aa-border); border-radius: 12px; background: var(--aa-card);
+    }
+    .title-block h1 { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .sub { font-size: 11.5px; color: var(--aa-muted); margin-top: 2px; }
+    .model-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      font-size: 11.5px; background: rgba(91, 140, 255, 0.15); color: #93c5fd; border: 1px solid rgba(91, 140, 255, 0.3);
+    }
+    .mode-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+    }
+    .mode-btn {
+      text-align: left; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--aa-border);
+      background: var(--aa-card); color: var(--aa-fg); cursor: pointer; transition: all .15s ease;
+    }
+    .mode-btn:hover { background: var(--aa-card-2); }
+    .mode-btn.active { border-color: var(--aa-accent); background: rgba(91, 140, 255, 0.16); }
+    .mode-btn .m-title { font-weight: 600; font-size: 12.5px; display: block; }
+    .mode-btn .m-desc { font-size: 11px; color: var(--aa-muted); display: block; margin-top: 2px; }
+    .banner {
+      padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.08); font-size: 11.5px; color: var(--aa-fg);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--aa-border); padding-bottom: 6px; }
+    .tab {
+      border: 1px solid transparent; background: transparent; color: var(--aa-muted);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 500;
+    }
+    .tab:hover { color: var(--aa-fg); background: var(--aa-card); }
+    .tab.active { color: var(--aa-fg); background: var(--aa-card-2); border-color: var(--aa-border); }
+    .panel { display: none; flex-direction: column; gap: 10px; }
+    .panel.active { display: flex; }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      font-size: 12px; color: var(--aa-muted);
+    }
+    .btn {
+      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--aa-border); background: var(--aa-card-2);
+      color: var(--aa-fg); cursor: pointer; font-size: 11.5px;
+    }
+    .btn:hover { filter: brightness(1.15); }
+    .btn.danger { border-color: rgba(248, 113, 113, 0.4); color: var(--aa-err); }
+    .btn.primary { border-color: var(--aa-accent); background: rgba(91, 140, 255, 0.22); }
+    .ev-list { display: flex; flex-direction: column; gap: 8px; }
+    .ev-card {
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--aa-border); background: var(--aa-card);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ev-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+    .b-allow { background: var(--aa-ok-bg); color: var(--aa-ok); }
+    .b-ask { background: var(--aa-warn-bg); color: var(--aa-warn); }
+    .b-deny { background: var(--aa-err-bg); color: var(--aa-err); }
+    .b-cat { background: var(--aa-card-2); color: var(--aa-fg); border: 1px solid var(--aa-border); }
+    .ev-tool { font-family: var(--aa-mono); font-weight: 600; font-size: 12px; }
+    .ev-time { margin-left: auto; font-size: 11px; color: var(--aa-muted); font-variant-numeric: tabular-nums; }
+    .ev-reason { font-size: 12px; color: var(--aa-fg); opacity: 0.92; word-break: break-word; }
+    .ev-cmd {
+      font-family: var(--aa-mono); font-size: 11.5px; padding: 6px 8px; border-radius: 6px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--aa-border); overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    }
+    .ev-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .file-pill {
+      padding: 3px 9px; border-radius: 6px; font-family: var(--aa-mono); font-size: 11px;
+      border: 1px solid rgba(91, 140, 255, 0.35); background: rgba(91, 140, 255, 0.1);
+      color: #93c5fd; cursor: pointer;
+    }
+    .file-pill:hover { background: rgba(91, 140, 255, 0.22); }
+    .section { padding: 12px 14px; border: 1px solid var(--aa-border); border-radius: 10px; background: var(--aa-card); display: flex; flex-direction: column; gap: 10px; }
+    .section h3 { margin: 0; font-size: 13.5px; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--aa-border);
+    }
+    .toggle-row label { font-weight: 500; font-size: 12.5px; }
+    .toggle-row small { display: block; font-size: 11px; color: var(--aa-muted); }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px;
+      font-family: var(--aa-mono); font-size: 11px; background: var(--aa-card-2); border: 1px solid var(--aa-border);
+    }
+    .chip button { border: 0; background: transparent; color: var(--aa-err); cursor: pointer; padding: 0; font-weight: bold; }
+    .input-row { display: flex; gap: 6px; }
+    .input-row input, select {
+      flex: 1; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--aa-border);
+      background: rgba(0,0,0,0.28); color: var(--aa-fg); font-size: 12px;
+    }
+    select option { background: #181b21; color: #eef0f4; }
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 99;
+    }
+    .modal-mask.open { display: flex; }
+    .modal {
+      width: min(860px, 100%); max-height: 88vh; background: #181b21; border: 1px solid var(--aa-border);
+      border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 10px 14px; border-bottom: 1px solid var(--aa-border); display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-body { overflow: auto; padding: 12px; font-family: var(--aa-mono); font-size: 11.5px; }
+    .modal-foot {
+      padding: 10px 14px; border-top: 1px solid var(--aa-border); display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .diff-sep { padding: 4px 10px; background: rgba(255,255,255,0.05); color: var(--aa-muted); border-radius: 4px; margin: 6px 0; font-size: 11px; }
+    .diff-line { display: grid; grid-template-columns: 42px 42px 18px 1fr; padding: 1px 6px; white-space: pre-wrap; word-break: break-all; }
+    .diff-add { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
+    .diff-del { background: rgba(248, 113, 113, 0.18); color: #fecaca; }
+    .diff-same { color: var(--aa-muted); }
+    .ln { opacity: 0.72; user-select: none; text-align: right; padding-right: 6px; }
+    .empty { text-align: center; padding: 36px 12px; color: var(--aa-muted); }
+    .stats-strip {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 8px 10px; border: 1px solid var(--aa-border); border-radius: 10px;
+      background: rgba(20, 22, 26, 0.92); backdrop-filter: blur(8px);
+    }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: all .15s ease; border: 1px solid transparent;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-pill .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .stat-allow { background: var(--aa-ok-bg); color: var(--aa-ok); border-color: rgba(52, 211, 153, 0.35); }
+    .stat-allow .dot { background: var(--aa-ok); }
+    .stat-ask { background: var(--aa-warn-bg); color: var(--aa-warn); border-color: rgba(251, 191, 36, 0.38); }
+    .stat-ask .dot { background: var(--aa-warn); }
+    .stat-deny { background: var(--aa-err-bg); color: var(--aa-err); border-color: rgba(248, 113, 113, 0.38); }
+    .stat-deny .dot { background: var(--aa-err); }
+    .stat-pill:hover { filter: brightness(1.15); }
+    .stat-pill.active-filter { box-shadow: 0 0 0 2px currentColor; filter: brightness(1.18); }
+    .stat-session { margin-left: auto; font-family: var(--aa-mono); font-size: 11px; color: var(--aa-muted); }
+    @media (max-width: 480px) {
+      .wrap { padding: 8px 10px 28px; gap: 8px; }
+      .topbar { padding: 9px 10px; }
+      .mode-bar { grid-template-columns: 1fr 1fr; gap: 6px; }
+      .mode-btn { padding: 7px 8px; }
+      .stat-session { width: 100%; margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="title-block">
+      <h1>🛡️ Agy-Auto-Approval 智能审批门控 <span style="font-size:11px;font-weight:400;color:var(--aa-muted)">v1.0.0</span></h1>
+      <div class="sub">同对话模型交叉审查 · 剪切/覆盖/源文件修改保护 · 改动前自动快照与一键恢复</div>
+    </div>
+    <div class="model-pill" id="model-pill">🧠 审查模型：与当前对话一致</div>
+  </div>
+
+  <div class="stats-strip" id="stats-strip">
+    <button class="stat-pill stat-allow" data-filter="allow" title="点击仅看自动放行（再点取消过滤）">
+      <span class="dot"></span>自动放行 <strong id="cnt-allow">0</strong>
+    </button>
+    <button class="stat-pill stat-ask" data-filter="ask" title="点击仅看请求人工（再点取消过滤）">
+      <span class="dot"></span>请求人工 <strong id="cnt-ask">0</strong>
+    </button>
+    <button class="stat-pill stat-deny" data-filter="deny" title="点击仅看直接拒绝（再点取消过滤）">
+      <span class="dot"></span>直接拒绝 <strong id="cnt-deny">0</strong>
+    </button>
+    <span class="stat-session" id="tracked-session">当前会话：追踪中…</span>
+  </div>
+
+  <div class="mode-bar" id="mode-bar">
+    <button class="mode-btn" data-mode="auto-approve">
+      <span class="m-title">🛡️ 自动审批（同模型）</span>
+      <span class="m-desc">只读秒放行，敏感不可逆转人工，其余同模型审查</span>
+    </button>
+    <button class="mode-btn" data-mode="read-only">
+      <span class="m-title">📖 仅只读放行</span>
+      <span class="m-desc">仅自动放行纯只读工具/命令，其余全部拦截或询问</span>
+    </button>
+    <button class="mode-btn" data-mode="manual-all">
+      <span class="m-title">👁️ 全部转人工</span>
+      <span class="m-desc">保留改动前快照，所有修改类操作均要求人工确认</span>
+    </button>
+    <button class="mode-btn" data-mode="disabled">
+      <span class="m-title">⏸️ 暂停门控</span>
+      <span class="m-desc">临时放行全部工具调用（调试用）</span>
+    </button>
+  </div>
+
+  <div class="banner">
+    <span>💡 <b>模式搭配提示：</b>在 Antigravity 输入框右下角保持<b>「极速模式」</b>，所有工具调用会由 <code>Agy-Auto-Approval</code> 自动接管：只读秒放行，常规操作同模型静默审查，高危/敏感操作按右侧策略触发人工确认（<code>force_ask</code>）或硬拦截（<code>deny</code>）。</span>
+    <label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+      <span>拦截策略:</span>
+      <select id="turbo-behavior" style="flex:none;width:auto;">
+        <option value="force_ask">弹出人工确认 (force_ask)</option>
+        <option value="deny">硬拦截退回模型 (deny)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="timeline">📋 审批时间线</button>
+    <button class="tab" data-tab="settings">⚙️ 敏感保护与规则</button>
+    <button class="tab" data-tab="runtime">🩺 运行状态与诊断</button>
+  </div>
+
+  <section id="tab-timeline" class="panel active">
+    <div class="toolbar">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="all-sessions"> 显示全部会话
+        </label>
+        <span id="snap-summary">快照：0 条 · 0 B</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" id="btn-refresh">🔄 刷新</button>
+        <button class="btn" id="btn-clear-session">🧹 清本会话快照</button>
+        <button class="btn danger" id="btn-clear-all">🗑️ 清空全部快照</button>
+      </div>
+    </div>
+    <div class="ev-list" id="ev-list"></div>
+  </section>
+
+  <section id="tab-settings" class="panel">
+    <div class="section">
+      <h3>🔒 不可逆与敏感操作保护开关（默认开启 · 改动即时生效）</h3>
+      <div class="toggle-row">
+        <div>
+          <label>剪切 / 移动 / 重命名保护 (cut_move)</label>
+          <small>拦截 mv、Move-Item、ren、Rename-Item、shutil.move 等操作，防止目标覆盖或原路径丢失</small>
+        </div>
+        <input type="checkbox" id="chk-cut-move">
+      </div>
+      <div class="toggle-row">
+        <div>
+          <label>直接覆盖保存 / 强写保护 (overwrite)</label>
+          <small>拦截 write_file 覆盖已有文件、shell 单大于号 &gt; 重定向、Set-Content、Copy-Item -Force 等</small>
+        </div>
+        <input type="checkbox" id="chk-overwrite">
+      </div>
+      <div class="toggle-row">
+        <div>
+          <label>源文件原地修改保护 (in_place_edit)</label>
+          <small>拦截 edit_file / replace_file_content / sed -i 等原地修改，并自动保留修改前快照供 Diff 恢复</small>
+        </div>
+        <input type="checkbox" id="chk-in-place">
+      </div>
+      <div class="toggle-row">
+        <div>
+          <label>可信插件白名单：agy-fast（免审批量编辑与常规检查）</label>
+          <small>自动放行 agy-fast 批量文件编辑与无害检查命令，仍先保存改动前快照并严格拦截凭据、系统路径与高危命令</small>
+        </div>
+        <input type="checkbox" id="chk-trust-agy-fast">
+      </div>
+      <div class="toggle-row">
+        <div>
+          <label>硬风险类别全选（命中即转人工，永不自动学习放行）</label>
+          <small>deletion（删除）、credential（凭据）、remote（远程推送）、system（系统配置）、bulk（批量操作）</small>
+        </div>
+        <span id="hard-cats-text" style="font-family:var(--aa-mono);font-size:11px;"></span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>🚫 危险关键词黑名单 (denyKeywords)</h3>
+      <div class="chip-wrap" id="deny-kw-list"></div>
+      <div class="input-row">
+        <input type="text" id="new-deny-kw" placeholder="添加危险关键词（如：Remove-Item、git reset --hard）">
+        <button class="btn primary" id="btn-add-kw">添加</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>🎯 本对话确认学习（严格会话隔离 · 新对话自动重新询问）</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="chk-learning"> 启用本对话确认学习（硬风险 deletion / cut_move / credential / remote / system / bulk 永不自动学习）
+        </label>
+        <button class="btn danger" id="btn-clear-learning">清空本对话学习记忆</button>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;">
+        <label style="display:inline-flex;align-items:center;gap:6px;">
+          同文件修改免复问阈值:
+          <select id="sel-file-th" style="flex:none;width:auto;">
+            <option value="1">批准 1 次后本对话自动放行</option>
+            <option value="2">批准 2 次后本对话自动放行</option>
+            <option value="3">批准 3 次后本对话自动放行</option>
+          </select>
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;">
+          同目录修改免复问阈值:
+          <select id="sel-dir-th" style="flex:none;width:auto;">
+            <option value="2">同目录批准 2 次后放行同类文件</option>
+            <option value="3">同目录批准 3 次后放行同类文件</option>
+            <option value="99">仅限已批准单文件（不按目录扩展）</option>
+          </select>
+        </label>
+      </div>
+      <div id="learning-stats" class="chip-wrap" style="font-size:11.5px;color:var(--aa-muted);"></div>
+    </div>
+  </section>
+
+  <section id="tab-runtime" class="panel">
+    <div class="section">
+      <h3>🧠 同模型守护进程状态</h3>
+      <div id="daemon-box" style="font-family:var(--aa-mono);font-size:12px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn primary" id="btn-daemon-start">启动 / 检查守护进程</button>
+        <button class="btn" id="btn-daemon-reset">重置审查会话缓存</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-mask" id="diff-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div style="min-width:0;">
+        <div id="diff-title" style="font-family:var(--aa-mono);font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;"></div>
+        <div id="diff-stats" style="font-size:11px;color:var(--aa-muted);"></div>
+      </div>
+      <button class="btn" id="btn-close-modal">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="diff-body"></div>
+    <div class="modal-foot">
+      <span id="revert-status" style="font-size:11.5px;color:var(--aa-muted);">快照保存在修改执行之前</span>
+      <button class="btn danger" id="btn-revert-file">↩️ 一键恢复为修改前快照</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const sfetch = (url, opts) => (window.sidecar && window.sidecar.fetch) ? window.sidecar.fetch(url, opts) : fetch(url, opts);
+  const getSid = () => (window.sidecar && window.sidecar.conversationId) || '';
+
+  const CAT_CN = {
+    read_only: '纯只读',
+    deletion: '删除风险',
+    cut_move: '剪切/移动',
+    overwrite: '直接覆盖',
+    in_place_edit: '源文件修改',
+    credential: '凭据密钥',
+    remote: '远程推送',
+    system: '系统配置',
+    bulk: '批量操作',
+    scratch_workspace: '临时脚本',
+    neutral: '中立审查',
+    trusted: '用户规则',
+    manual: '全部人工',
+  };
+
+  let lastState = null;
+  let activeDiff = null;
+  let activeDecisionFilter = 'all';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  async function apiPost(path, body) {
+    const res = await sfetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return res.json();
+  }
+
+  async function refresh() {
+    const sid = getSid();
+    const all = document.getElementById('all-sessions').checked ? '1' : '0';
+    const qs = new URLSearchParams({ sessionId: sid, allSessions: all });
+    const res = await sfetch('/api/state?' + qs.toString());
+    const data = await res.json();
+    if (!data || !data.ok) return;
+    lastState = data;
+    renderState(data);
+  }
+
+  function renderState(data) {
+    const cfg = data.config || {};
+    const mode = cfg.gateMode || 'auto-approve';
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    document.getElementById('turbo-behavior').value = cfg.turboRiskyBehavior || 'force_ask';
+    const activeModel = data.activeModel || '与当前对话动态一致 (Orchestrator/Pro)';
+    document.getElementById('model-pill').textContent = '🧠 审查模型：' + activeModel;
+
+    const counts = data.counts || { allow: 0, ask: 0, deny: 0 };
+    document.getElementById('cnt-allow').textContent = String(counts.allow ?? 0);
+    document.getElementById('cnt-ask').textContent = String(counts.ask ?? 0);
+    document.getElementById('cnt-deny').textContent = String(counts.deny ?? 0);
+    document.querySelectorAll('#stats-strip .stat-pill').forEach((pill) => {
+      pill.classList.toggle('active-filter', pill.dataset.filter === activeDecisionFilter);
+    });
+    const trackedEl = document.getElementById('tracked-session');
+    if (document.getElementById('all-sessions').checked) {
+      trackedEl.textContent = '范围：全部会话';
+      trackedEl.title = '显示全部会话的审批记录与统计';
+    } else if (data.resolvedSessionId) {
+      trackedEl.textContent = '当前会话：' + String(data.resolvedSessionId).slice(0, 8);
+      trackedEl.title = String(data.resolvedSessionId);
+    } else {
+      trackedEl.textContent = '等待会话事件…';
+      trackedEl.title = '';
+    }
+
+    const snaps = data.snapshots || { count: 0, bytes: 0, files: {} };
+    document.getElementById('snap-summary').textContent = `快照：${snaps.count} 条 · ${fmtBytes(snaps.bytes)}`;
+
+    const matchesFilter = (ev) => {
+      if (activeDecisionFilter === 'all') return true;
+      const kind = String(ev.kind || '');
+      const dec = String(ev.decision || '');
+      if (activeDecisionFilter === 'deny') return dec === 'deny' || kind === 'blocked';
+      if (activeDecisionFilter === 'ask') return kind.startsWith('manual-') || dec === 'ask' || dec === 'force_ask';
+      if (activeDecisionFilter === 'allow') return dec === 'allow' && !kind.startsWith('manual-');
+      return true;
+    };
+    const events = (data.events || []).filter(matchesFilter).slice().reverse();
+    const listEl = document.getElementById('ev-list');
+    if (events.length === 0) {
+      listEl.innerHTML = activeDecisionFilter === 'all'
+        ? '<div class="empty">当前会话暂无审批记录。工具执行时将在此实时展示审查结论与快照。</div>'
+        : '<div class="empty">当前筛选条件下暂无匹配审批记录（再次点击上方色块可恢复全部）。</div>';
+    } else {
+      listEl.innerHTML = events.map((ev) => {
+        const d = ev.decision || '';
+        const bCls = d === 'allow' ? 'b-allow' : (d === 'deny' ? 'b-deny' : 'b-ask');
+        const bTxt = ev.stage === 'session-learned'
+          ? '本对话已学放行'
+          : (d === 'allow' ? '自动放行' : (d === 'deny' ? '已拦截' : '转人工确认'));
+        const catTxt = CAT_CN[ev.category] || ev.category || '';
+        const timeStr = (ev.ts || '').replace('T', ' ').slice(0, 19);
+        const snapFiles = (snaps.files && snaps.files[String(ev.id)]) || [];
+        const filePills = (ev.files || []).map((fp) => {
+          const hasSnap = snapFiles.length > 0;
+          const label = fp.split(/[\\/]/).pop() || fp;
+          return hasSnap
+            ? `<button class="file-pill" data-eid="${ev.id}" data-path="${esc(fp)}" title="${esc(fp)}">📄 ${esc(label)} · Diff/恢复</button>`
+            : `<span class="chip" title="${esc(fp)}">${esc(label)}</span>`;
+        }).join('');
+        return `
+          <div class="ev-card">
+            <div class="ev-head">
+              <span class="badge ${bCls}">${bTxt}</span>
+              ${catTxt ? `<span class="badge b-cat">${esc(catTxt)}</span>` : ''}
+              <span class="ev-tool">${esc(ev.tool)}</span>
+              <span style="font-size:11px;color:var(--aa-muted);">${esc(ev.reviewerModel || '')}</span>
+              <span class="ev-time">#${ev.id} · ${esc(timeStr)}</span>
+            </div>
+            <div class="ev-reason">${esc(ev.reason)}</div>
+            ${ev.command ? `<div class="ev-cmd">${esc(ev.command)}</div>` : ''}
+            ${filePills ? `<div class="ev-files">${filePills}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Settings
+    document.getElementById('chk-cut-move').checked = cfg.protectCutMove !== false;
+    document.getElementById('chk-overwrite').checked = cfg.protectOverwrite !== false;
+    document.getElementById('chk-in-place').checked = cfg.protectInPlaceEdit !== false;
+    const trustedPlugins = Array.isArray(cfg.trustedPlugins) ? cfg.trustedPlugins : ['agy-fast'];
+    document.getElementById('chk-trust-agy-fast').checked = trustedPlugins.includes('agy-fast');
+    document.getElementById('hard-cats-text').textContent = (cfg.hardCategories || []).join(', ');
+    document.getElementById('chk-learning').checked = (cfg.learning && cfg.learning.enabled) !== false;
+
+    const kwEl = document.getElementById('deny-kw-list');
+    kwEl.innerHTML = (cfg.denyKeywords || []).map((kw) => (
+      `<span class="chip">${esc(kw)} <button data-rm-kw="${esc(kw)}" title="移除">×</button></span>`
+    )).join('');
+
+    document.getElementById('sel-file-th').value = String(cfg.sessionFileEditThreshold || 1);
+    document.getElementById('sel-dir-th').value = String(cfg.sessionDirEditThreshold || 2);
+    const sl = data.sessionLearning || { files: {}, dirs: {}, ops: {} };
+    const slChips = [];
+    Object.entries(sl.files || {}).forEach(([k, v]) => {
+      const name = String(v?.path || k).split(/[\\/]/).pop();
+      slChips.push(`<span class="chip" title="文件：${esc(v?.path || k)}（本对话已确认 ${v?.count || 1} 次）">📄 ${esc(name)} ×${v?.count || 1} <button data-sl-bucket="files" data-sl-key="${esc(k)}" title="撤销本对话记忆">×</button></span>`);
+    });
+    Object.entries(sl.dirs || {}).forEach(([k, v]) => {
+      const dname = String(v?.dir || k).split(/[\\/]/).filter(Boolean).pop() || k;
+      slChips.push(`<span class="chip" title="目录：${esc(v?.dir || k)}（本对话累计确认 ${v?.count || 1} 次）">📁 ${esc(dname)}/ ×${v?.count || 1} <button data-sl-bucket="dirs" data-sl-key="${esc(k)}" title="撤销本对话记忆">×</button></span>`);
+    });
+    Object.entries(sl.ops || {}).forEach(([k, v]) => {
+      slChips.push(`<span class="chip" title="中立操作：${esc(k)}">⚙️ ${esc(k)} ×${v?.count || 1} <button data-sl-bucket="ops" data-sl-key="${esc(k)}" title="撤销本对话记忆">×</button></span>`);
+    });
+    document.getElementById('learning-stats').innerHTML = slChips.length
+      ? slChips.join('')
+      : '<span>本对话暂无已学习的放行记忆（首次同意修改现有文件后将自动记住，新对话会重新确认）</span>';
+
+    document.getElementById('daemon-box').textContent =
+      data.daemon ? JSON.stringify(data.daemon, null, 2) : '守护进程尚未唤醒（首次需要大模型交叉审查时将自动启动）';
+  }
+
+  async function openDiffModal(eventId, path) {
+    const qs = new URLSearchParams({ eventId: String(eventId), path: path || '' });
+    const res = await sfetch('/api/diff?' + qs.toString());
+    const data = await res.json();
+    const modal = document.getElementById('diff-modal');
+    const body = document.getElementById('diff-body');
+    activeDiff = { eventId, path };
+    document.getElementById('diff-title').textContent = `#${eventId} · ${data.path || path}`;
+    if (!data.ok) {
+      document.getElementById('diff-stats').textContent = '无法加载对比';
+      body.innerHTML = `<div class="empty">${esc(data.error || '加载失败')}</div>`;
+      modal.classList.add('open');
+      return;
+    }
+    const st = data.stats || { added: 0, removed: 0, contextLines: 0 };
+    document.getElementById('diff-stats').textContent = `+${st.added} / -${st.removed} 行变更 · ${st.contextLines} 行未变`;
+    document.getElementById('revert-status').textContent = '可一键恢复到修改前快照';
+    if (!data.hunks || data.hunks.length === 0) {
+      body.innerHTML = '<div class="empty">当前磁盘文件内容与修改前快照完全一致（尚未修改或已恢复）。</div>';
+    } else {
+      body.innerHTML = data.hunks.map((h) => {
+        const sep = h.hiddenBefore > 0 ? `<div class="diff-sep">⋯ ${h.hiddenBefore} unmodified lines ⋯</div>` : '';
+        const rows = (h.lines || []).map((l) => {
+          const cls = l.type === 'add' ? 'diff-add' : (l.type === 'del' ? 'diff-del' : 'diff-same');
+          const sig = l.type === 'add' ? '+' : (l.type === 'del' ? '-' : ' ');
+          return `<div class="diff-line ${cls}"><span class="ln">${l.aNo || ''}</span><span class="ln">${l.bNo || ''}</span><span>${sig}</span><span>${esc(l.text)}</span></div>`;
+        }).join('');
+        return sep + rows;
+      }).join('');
+    }
+    modal.classList.add('open');
+  }
+
+  // Event listeners
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((x) => x.classList.remove('active'));
+      t.classList.add('active');
+      document.getElementById('tab-' + t.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.getElementById('stats-strip').addEventListener('click', (e) => {
+    const pill = e.target.closest('.stat-pill[data-filter]');
+    if (!pill) return;
+    const f = pill.dataset.filter;
+    activeDecisionFilter = (activeDecisionFilter === f) ? 'all' : f;
+    if (lastState) renderState(lastState);
+  });
+
+  document.getElementById('mode-bar').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.mode-btn');
+    if (!btn) return;
+    await apiPost('/api/rules', { op: 'set', kind: 'gateMode', value: btn.dataset.mode });
+    refresh();
+  });
+
+  document.getElementById('turbo-behavior').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'turboRiskyBehavior', value: e.target.value });
+    refresh();
+  });
+
+  document.getElementById('chk-cut-move').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'protectCutMove', value: e.target.checked });
+    refresh();
+  });
+  document.getElementById('chk-overwrite').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'protectOverwrite', value: e.target.checked });
+    refresh();
+  });
+  document.getElementById('chk-in-place').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'protectInPlaceEdit', value: e.target.checked });
+    refresh();
+  });
+  document.getElementById('chk-trust-agy-fast').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: e.target.checked ? 'add' : 'remove', kind: 'trustedPlugins', value: 'agy-fast' });
+    refresh();
+  });
+  document.getElementById('chk-learning').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'learningEnabled', value: e.target.checked });
+    refresh();
+  });
+
+  document.getElementById('btn-add-kw').addEventListener('click', async () => {
+    const inp = document.getElementById('new-deny-kw');
+    if (!inp.value.trim()) return;
+    await apiPost('/api/rules', { op: 'add', kind: 'denyKeywords', value: inp.value.trim() });
+    inp.value = '';
+    refresh();
+  });
+
+  document.getElementById('deny-kw-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-rm-kw]');
+    if (!btn) return;
+    await apiPost('/api/rules', { op: 'remove', kind: 'denyKeywords', value: btn.dataset.rmKw });
+    refresh();
+  });
+
+  document.getElementById('btn-clear-learning').addEventListener('click', async () => {
+    const sid = getSid() || (lastState && lastState.resolvedSessionId) || '';
+    await apiPost('/api/rules', { op: 'clear', kind: 'sessionLearning', value: { sessionId: sid } });
+    refresh();
+  });
+
+  document.getElementById('sel-file-th').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'sessionFileEditThreshold', value: Number(e.target.value) });
+    refresh();
+  });
+
+  document.getElementById('sel-dir-th').addEventListener('change', async (e) => {
+    await apiPost('/api/rules', { op: 'set', kind: 'sessionDirEditThreshold', value: Number(e.target.value) });
+    refresh();
+  });
+
+  document.getElementById('learning-stats').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-sl-bucket][data-sl-key]');
+    if (!btn) return;
+    const sid = getSid() || (lastState && lastState.resolvedSessionId) || '';
+    await apiPost('/api/rules', {
+      op: 'remove',
+      kind: 'sessionLearning',
+      value: { sessionId: sid, bucket: btn.dataset.slBucket, key: btn.dataset.slKey },
+    });
+    refresh();
+  });
+
+  document.getElementById('ev-list').addEventListener('click', (e) => {
+    const pill = e.target.closest('.file-pill');
+    if (!pill) return;
+    openDiffModal(pill.dataset.eid, pill.dataset.path);
+  });
+
+  document.getElementById('btn-close-modal').addEventListener('click', () => {
+    document.getElementById('diff-modal').classList.remove('open');
+  });
+
+  document.getElementById('btn-revert-file').addEventListener('click', async () => {
+    if (!activeDiff) return;
+    const res = await apiPost('/api/revert', activeDiff);
+    if (res.ok) {
+      document.getElementById('revert-status').textContent = '✅ 已成功恢复原文件内容！';
+      openDiffModal(activeDiff.eventId, activeDiff.path);
+    } else {
+      document.getElementById('revert-status').textContent = '❌ 恢复失败：' + (res.error || '');
+    }
+  });
+
+  document.getElementById('btn-refresh').addEventListener('click', refresh);
+  document.getElementById('all-sessions').addEventListener('change', refresh);
+  document.getElementById('btn-clear-session').addEventListener('click', async () => {
+    await apiPost('/api/snapshots-clear', { sessionId: getSid() || (lastState && lastState.resolvedSessionId) || '' });
+    refresh();
+  });
+  document.getElementById('btn-clear-all').addEventListener('click', async () => {
+    await apiPost('/api/snapshots-clear', { sessionId: '' });
+    refresh();
+  });
+  document.getElementById('btn-daemon-start').addEventListener('click', async () => {
+    await apiPost('/api/daemon', { action: 'start' });
+    refresh();
+  });
+  document.getElementById('btn-daemon-reset').addEventListener('click', async () => {
+    await apiPost('/api/daemon', { action: 'reset' });
+    refresh();
+  });
+
+  refresh();
+  setInterval(refresh, 4000);
+})();
+</script>
+</body>
+</html>

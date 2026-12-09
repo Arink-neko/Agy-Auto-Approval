@@ -1,0 +1,29 @@
+{
+  "agy-auto-approval": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 \"%USERPROFILE%\\.agy-auto-approval\\src\\agy_auto_approval.py\" hook",
+            "timeout": 55
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 \"%USERPROFILE%\\.agy-auto-approval\\src\\agy_auto_approval.py\" post-tool",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
