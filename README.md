@@ -116,7 +116,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - 指定特定 Python 解释器：`.\install.ps1 -PythonExe "C:\Path\To\python.exe"`
 - 卸载：`.\uninstall.ps1`（附加 `-RemoveData` 可同时清理 `~/.agy-auto-approval` 数据目录）
 
-安装后重启 Antigravity 或重载插件，在对话中输入 `/agy-auto-approval` 或从侧边栏打开 **Agy-Auto-Approval 审批门控** 面板即可使用。建议在 Antigravity 输入框右下角保持极速模式，交由本插件统一分级把关。
+安装后重启 Antigravity 或重载插件，在对话中输入 `/agy-auto-approval` 或从侧边栏打开 **自动审批** 面板即可使用。建议在 Antigravity 输入框右下角保持极速模式，交由本插件统一分级把关。
 
 ### 配置说明
 

@@ -4,24 +4,24 @@
     "main.mjs"
   ],
   "restart_policy": "always",
-  "display_name": "Agy-Auto-Approval 审批门控",
+  "display_name": "自动审批",
   "description": "实时查看同模型交叉审查记录、一键切换门控模式、查看文件改动 Diff 并恢复修改前快照。",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": false
   },
   "ui_config": {
-    "display_name": "Agy-Auto-Approval 审批门控",
+    "display_name": "自动审批",
     "views": [
       {
         "path": "/",
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
-        "title": "Agy-Auto-Approval 审批门控"
+        "title": "自动审批"
       },
       {
         "path": "/",
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
-        "title": "Agy-Auto-Approval 审批门控"
+        "title": "自动审批"
       }
     ]
   }

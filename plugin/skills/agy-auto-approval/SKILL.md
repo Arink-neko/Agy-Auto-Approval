@@ -7,7 +7,7 @@ description: 打开 Agy-Auto-Approval 智能审批门控面板、查看当前会
 
 当用户输入 `/agy-auto-approval`（可附带参数，如 `status`、`auto-approve`、`read-only`、`manual-all`、`disabled`、`diff`）时：
 
-1. **直接打开可视化面板**：始终在回复顶部给出 `[Agy-Auto-Approval 审批门控](sidecar://agy-auto-approval/approver/)` 胶囊链接，方便用户一键展开侧边门控面板。
+1. **直接打开可视化面板**：始终在回复顶部给出 `[自动审批](sidecar://agy-auto-approval/approver/)` 胶囊链接，方便用户一键展开侧边门控面板。
 2. **查询当前状态与统计**：如需汇报状态或统计，执行以下命令读取当前会话统计与配置：
    - `python -X utf8 "$env:USERPROFILE\.agy-auto-approval\src\agy_auto_approval.py" doctor`
    - `python -X utf8 "$env:USERPROFILE\.agy-auto-approval\src\agy_auto_approval.py" stats`
